@@ -1,0 +1,76 @@
+\section{Controlled Study}\label{results}
+
+To evaluate Formulize’s impact on the experience of authoring augmentations, we conducted a remote comparative usability study. The study was designed to answer the following questions:
+
+\vspace{0.5em}
+\noindent\textbf{RQ1.} Does Formulize's config-based structure reduce the time required to augment an existing interactive formula implementation compared to a baseline React approach?
+\\
+\noindent\textbf{RQ2.} Does Formulize's config-based structure reduce the effort required to augment an existing interactive formula implementation compared to a baseline React approach?
+\vspace{0.5em}
+
+\subsection{Methodology}
+
+\paragraph{Participants} 
+
+For this study, We recruited 18 participants from mailing lists within the engineering school of a private university, spanning computer science and adjacent disciplines including data science and robotics. Two were excluded from analysis due to incomplete behavioral data, yielding a final sample of 16. We did not collect age data; participants were graduate students or upper-division undergraduates.
+
+Our target users are potential authors of interactive math web documents — a role that does not yet correspond to a well-defined professional category. Such authors are likely to combine fluency in mathematical typesetting with web development skills, so we operationalized eligibility around these three constituent competencies: writing \LaTeX{} formulas, JavaScript, and core React concepts (e.g., \texttt{useState} and components), verified through a brief screening survey. While no single population perfectly represents this role, technically-oriented graduate and advanced undergraduate students are well-positioned proxies: they are expected to have authored math-heavy documents and have built or contributed to interactive web-based applications or interfaces.
+
+Participants rated their comfort writing \LaTeX{} formulas as a median of 4 on a 5-point Likert scale ($\sigma = 0.82$); 10 reported writing \LaTeX{} weekly, 4 monthly, and 2 less than monthly. They rated their comfort writing JavaScript/TypeScript as a median of 3.5 ($\sigma = 1.09$); 8 reported writing JS/TS weekly, 7 monthly, and 1 less than monthly. Regarding React experience, 4 had written substantial amounts of React professionally, 5 had written substantial amounts in personal or academic projects, and 7 had written small amounts in personal or academic projects. We refer to these participants by anonymized random double-digit numeric identifiers (e.g., P21, P48).
+
+\paragraph{Setup}
+
+Study sessions took place remotely over Zoom and were recorded for analysis. Participants were instructed to use their own personal computers so that they could access familiar keyboard configurations and input controls. All participants were instructed to log into GitHub in Google Chrome using their personal accounts, where they set up a Codespace — an online Visual Studio IDE for the coding tasks — from a designated branch in GitHub that was dedicated to each task (Task A and Task B) that already came with template code for the tasks provided. Survey data was collected using a Google Form, which participants completed within the same browser session.
+
+\paragraph{Tasks}
+
+The task was designed to exercise the core aspects under investigation: variable declaration, drag interaction configuration, labels, and derived computation---the elements that most directly distinguish Formulize's config-based structure from a baseline React approach. Participants were given a starter implementation of an interactive formula for kinetic energy ($K = \frac{1}{2}mv^2$), where $K$ and $v$ were already interactive---dragging $v$ updated the computed value of $K$---but $m$ was static. Participants were asked to make $m$ draggable (with values ranging from 0 to 10 in increments of 1, defaulting to 1), add a label displaying its current value and description, and ensure $K$ updated correctly based on both $m$ and $v$. A reference video demonstrated the target behavior.
+
+Participants were given 20 minutes per task, a limit determined through informal pilot testing. When a participant indicated they were finished, the researcher verified their implementation against the four task requirements before permitting them to stop. If any requirement was unmet, the participant was asked to continue. Participants who did not complete the task within the time limit were cut off, though this was rarely needed in practice.
+
+The study was within-subjects: each participant completed the task with both libraries. They used one library at a time, completing the task in full before moving on to the other. Library order was counterbalanced to mitigate learning effects; 10 participants used the baseline first and 9 used Formulize first. Participants received no demonstration or practice session; instead, they were provided with written tutorial materials documenting the library's API, which they could reference freely throughout the task.
+
+\paragraph{Baseline}
+
+We compared Formulize to a baseline React implementation built as a control condition for the study. The baseline uses vanilla React to implement the same interactive formula functionality as Formulize: draggable variables, labels, and derived computation. In the baseline, authors manually manage React state for each variable (via \texttt{useState} hooks), write LaTeX strings with explicit \texttt{\textbackslash cssId\{\}} references, and wire up separate \texttt{VariableHitArea} and \texttt{VariableLabel} components with matching props for hover state, drag behavior, and value display. This represents the conventional approach to building interactive formulas in React, where interactivity is assembled imperatively from low-level primitives rather than declared in a config.
+
+Both conditions began from the same fully working example exhibiting identical interactive behavior---a kinetic energy formula with draggable $v$ and a derived $K$. Because our tasks required participants to reference and iterate on existing code, starting from a shared functional baseline allowed us to observe viscosity in a controlled manner.
+
+We also took care to isolate the variable under study. Formulize provides not only the structural benefits of a declarative config but also specialized formula-rendering UI components. To minimize confounding factors---particularly diffuseness and the cognitive load of extensive UI boilerplate in the control condition---we moved the baseline's UI component code into separate, non-editable and non-viewable files that remained visible for reference. This abstracted away implementation details such as React hooks for state and side effects, ref-based DOM access, and conditional rendering logic, allowing participants in both conditions to focus on modifying the formula's interactive behavior rather than navigating unrelated infrastructure. The resulting editable file was 61 lines in the baseline and 40 lines in Formulize.
+
+\paragraph{Measures.} We collected two categories of data: behavioral measures derived from screen recordings, and subjective measures from post-task questionnaires.
+
+For behavioral measures, we recorded \textit{task completion time} (time from when the participant began editing code to when the researcher verified all four requirements were met), \textit{guide reading time} (total time spent viewing the tutorial document), \textit{number of guide views} (how many times the participant switched to the tutorial), and \textit{irrelevant edit attempts} (instances where participants attempted changes in parts of the codebase unrelated to the task). One participant did not complete the task with the baseline within the 20-minute limit; their time was recorded as 20 minutes.
+
+For subjective measures, participants completed a post-task questionnaire after finishing both conditions. On a 7-point Likert scale (1 = baseline, 4 = about the same, 7 = Formulize), they rated which library was (1) easier to complete the task with, (2) better suited for the task, and (3) a better match for the language they would use to describe the task. Participants also provided free-text explanations for each rating.
+
+\paragraph{Analysis.} Because our data are paired and not assumed to be normally distributed, we use the Wilcoxon signed-rank test for all behavioral comparisons. For subjective Likert ratings, we test whether responses differ significantly from the neutral midpoint (4) using a one-sample Wilcoxon signed-rank test. We report Cohen's $d$ for paired samples as a measure of effect size where applicable.
+
+\subsection{Results}
+
+\paragraph{Task completion time (RQ1).}
+Participants completed the task significantly faster with Formulize ($\text{Mdn} = 5.7$ min, $\text{M} = 5.6$ min, $\text{SD} = 1.7$ min) than with the baseline ($\text{Mdn} = 9.3$ min, $\text{M} = 10.3$ min, $\text{SD} = 4.5$ min); Wilcoxon $W = 6.0$, $p < .001$, Cohen's $d = 1.07$. Of 16 participants, 13 were faster with Formulize. The median speedup was $1.78\times$.
+
+\paragraph{Order effects.}
+We observed a significant order effect on the magnitude of the time difference between conditions (Mann-Whitney $U = 60.0$, $p < .001$). Participants who used the baseline first showed a larger advantage for Formulize (mean difference $= 9.4$ min) than those who used Formulize first (mean difference $= 1.8$ min). This suggests that task familiarity---having already completed the task once---compressed completion times in the second condition regardless of library. Critically, even within the more conservative subgroup that used Formulize \textit{first} (and thus completed the baseline with task familiarity), Formulize was still significantly faster (Wilcoxon $W = 6.0$, $p = .027$, $n = 10$), with 7 of 10 participants completing the task faster with Formulize.
+
+\paragraph{Effort indicators (RQ2).}
+Participants consulted the tutorial significantly fewer times with Formulize ($\text{Mdn} = 1.0$) than with the baseline ($\text{Mdn} = 2.5$); Wilcoxon $W = 12.0$, $p = .030$. Guide reading time did not differ significantly ($p = .159$). Five of 16 participants (31\%) attempted edits in irrelevant parts of the codebase with the baseline, compared to only 1 (6\%) with Formulize. Two participants resorted to browser developer tools (inspect element) with the baseline; none did so with Formulize.
+
+\paragraph{Subjective ratings.}
+Participants rated Formulize significantly above the neutral midpoint on all three scales: ease ($\text{Mdn} = 7$, $\text{M} = 6.44$; $W = 1.5$, $p < .001$), suitability ($\text{Mdn} = 6.5$, $\text{M} = 5.83$; $W = 8.0$, $p = .001$), and language match ($\text{Mdn} = 7$, $\text{M} = 5.61$; $W = 26.5$, $p = .014$). Sixteen of 18 participants rated Formulize as easier (scores of 5--7); the two exceptions were participants who valued the baseline's proximity to idiomatic React (P30: ``Library A felt easier to understand''; P14: ``Library A\ldots gave me more control'').
+
+\paragraph{Qualitative findings.}
+Participants' free-text responses surfaced recurring themes about the sources of difficulty in each condition. The most frequently cited pain point with the baseline was the \texttt{\textbackslash cssId\{\}} mechanism---the requirement to manually annotate LaTeX strings with CSS identifiers and ensure they match across component props. Seven participants reported confusion or errors related to this step (e.g., P88: ``I forgot to add the cssId on the LaTeX element `m'\,''; P21: ``I took some time to figure out the line connecting variable m''; P87: ``Felt a little clunky using \texttt{\textbackslash\textbackslash cssId}'').  Several participants described the baseline as requiring them to track edits across multiple disconnected locations---state declarations, component props, and the LaTeX string---even within the abstracted editable file (P55: ``making the small change to make m modifiable with a drag motion required changes in several parts of the code''; P79: ``Library A had a lot of moving components'').
+
+By contrast, most participants described the Formulize task as straightforward, with 10 of 16 reporting no confusion or difficulty. Participants attributed this to the co-location of variable configuration: all properties for a given variable---its name, range, default value, and interaction mode---were specified in a single place (P48: ``Less places to adjust code''; P80: ``all I had to do was add a few lines of code that were very similar to the existing code''). Multiple participants noted that Formulize's structure matched their mental model of the task. P80 explained: ``it grouped the variables/components together in an intuitive way,'' and P45 observed that Formulize let them ``place all the requirements in one config, using the same language as described by the task, e.g.\ set range to be 0 to 10, set default.'' The most common error with Formulize was forgetting to update the \texttt{semantics} function after adding a new variable to the config---a mistake that participants quickly identified and corrected once they saw the computed value was not updating (P19: ``she did not work on semantics yet''; P87: ``realized to change the semantics after seeing how the calculation is not updating'').
+
+Two participants (P29, P14) expressed a preference for the baseline despite completing the task faster with Formulize or rating it as easier. Both cited familiarity with React idioms: P29 noted that the baseline ``felt closer to idiomatic React code'' and P14 felt it ``gave me more control.'' Notably, P14 reported the highest JavaScript/TypeScript comfort in the sample (5 out of 5) and had written substantial amounts of React in a professional context, suggesting that developers with deep React fluency may perceive less friction with imperative patterns and value the control they afford. P29 elaborated that ``the kind of language in Library A works more seamlessly with the rest of a React app,'' pointing to a tension between task-specific efficiency and integration with existing development workflows.
+
+
+
+
+
+
+
+

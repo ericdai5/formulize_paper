@@ -1,0 +1,264 @@
+\section{Demo}\label{Demo}
+
+% Using persona like FFL
+
+Formulize is designed to help authors create interactive formulas with a declarative configuration and live feedback. Here, we illustrate the envisioned authoring experience of Formulize with a scenario. Imagine Liv, a machine learning instructor preparing web-based lecture notes for an introductory course. She is writing a passage where she introduces the idea of gradient descent. She presents three formulas: a loss function, its gradient, and the resulting weight update rule. When rendered statically, they look like the following:
+
+\[
+  \fbox{$\displaystyle
+    \begin{minipage}{\linewidth}
+      \Large
+      \[
+        \begin{aligned}
+          L &= (y - w_t \cdot x)^2 \\[6pt]
+          \nabla L &= -2x(y - w_t \cdot x) \\[6pt]
+          w_{t+1} &= w_t - \alpha \cdot (-2x(y - w_t \cdot x))
+        \end{aligned}
+      \]
+    \end{minipage}
+  $}
+\]
+
+Currently, her formulas are static LaTeX rendered by MathJax. Her students are having trouble mentally simulate what happens when parameters change and how it will affect how the gradient drives the weight toward the minimum as well as how successive iterations converge. To help her students better understand the material, Liv wants to design an explorable and interactive experience where the students can interact with the formula and see how a visualization of gradient descent changes. Currently, she wants several features in her design. She want the student to be able to see how the change in values inside a single feature and label pair cause the overall loss curve to be different. In addition, she hopes to create an interactive walk through experience where students can step through the gradient descent process and the iterations. She hopes that the visualization she creates can be dyanmically linked to the formulas, to help students develop a better mental model visualizing the patter of the formula.
+
+Her authoring environment, a website from where she publishes her math visualiztions and explanations, supports Formulize, a DSl and React library, which allows her to experiment with these interactions. Liv starts by declaring the static formulas. To start, Liv creates a Formulize configuration, writes a single formula into the "formulas" section as LaTeX string, with a unique identifier:
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+const gradientConfig: Config = {
+  formulas: [
+    { id: "loss", latex: "L = (y - w_t \\cdot x)^2" },
+  ],
+}
+\end{lstlisting}
+\end{tcolorbox}
+
+To actually show the rendering of this configuraton, Liv wraps her page in a Provider component that specializes around providing it's components with the Formulize context and state, this is where Liv can import the Formula component and reference an id to render her specific formula.
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+export const gradientExample: React.FC = () => {
+  return (
+    <Provider config={gradientConfig}>
+      <Formula id="loss"/>
+    <Provider />
+  );
+};
+\end{lstlisting}
+\end{tcolorbox}
+
+This markup represents a request to render a single typeset formula. The effect is identical to what a textbook would show: the formulas appear as static notation with no interactive behavior. No symbol is yet draggable or computed.
+
+\begin{formulabox}
+\centering$\displaystyle\Large L = (y - w_t \cdot x)^2$
+\end{formulabox}
+
+The next step is to make the formula symbols interactive. To do this, Liv adds a \texttt{variables} object to her configuration. She declares 4 variables, out of which 3 are given values to be used as default input values and all of them are labeled with names:
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+formulas: [ ... ],
+variables: {
+  L:   { name: "Loss" },
+  w_t: { name: "Weight", default: 0.5, },
+  x:   { name: "Feature", default: 1.5, },
+  y:   { name: "Label", default: 3, },
+}
+\end{lstlisting}
+\end{tcolorbox}
+
+Each variable key exactly matches the corresponding LaTeX token in the formula, so the system knows which rendered symbol to recognize as a variable. By default, variables declared by the author are already interactive by hovering, and there is no need to write any DOM manipulation or event handling code. Declared variables can be visually distinguished in the rendered notation with a blue highlight if the reader hovers over their label or their symbol in the formula Figure~\ref{fig:demo-1}.
+
+\begin{tcolorbox}[codebox, top=0pt, bottom=0pt]
+  \includegraphics[width=\linewidth]{fig/demo-1.png}
+\end{tcolorbox}
+\vspace{-1em}
+\captionof{figure}{Labeled formula with hover-able variables}
+\label{fig:demo-1}
+
+\vspace{0.3em}
+Live wants the Loss variable $L$ to be derived from the value of other variables, so she proceeds to define the semantics of the function under the variables and formulas section. In the semantics function, Liv uses the vars call to access the values of her declared variables. The semantics function receives a context object with a \texttt{vars} proxy: reading \texttt{vars.w\_t} returns the current value of the weight, and writing \texttt{vars.L = error * error} sets the loss output. 
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+formulas: [ ... ],
+variables: { ... },
+semantics: function ({ vars, sample }) {
+    var error = vars.y - vars.w_t * vars.x;
+    vars.L = error * error;
+},
+\end{lstlisting}
+\end{tcolorbox}
+
+Formulize re-executes this function automatically whenever any input variable changes. Now, Liv proceeds to make variables $x$ and $y$ take in reader input. She modified her $x$ and $y$ variable configurations to be the following:
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+variables: {
+  ...
+  x: { name: "Feature", default: 1.5, 
+       input: "drag", range: [0, 4], step: 0.1,
+     },
+  y: { name: "Label", default: 3,
+       input: "inline", range: [0, 4],
+     },
+}
+\end{lstlisting}
+\end{tcolorbox}
+
+With just this addition, the formulas come alive: draggable variables are distinguished in the rendered notation with a blue highlight and a drag cursor, inline variables can be clicked and edited like a textbox. Liv's students can now alter $\alpha$, $x$, and $y$ directly to change their values and see the results reflected inside the formula in real time.
+
+\begin{tcolorbox}[codebox, top=0pt, bottom=0pt]
+  \includegraphics[width=\linewidth]{fig/demo-2.png}
+\end{tcolorbox}
+\vspace{-1em}
+\captionof{figure}{Interactive formula with customized labels}
+\label{fig:demo-2}
+
+Now that the Loss function formula is interative, Liv wishes to connects the interactive formula to a graph. To sample the data used for her graph, she first adds a \texttt{sample()} call in her semantics, this allows her to pick a very specific location from which she chooses to sample and specify for the data for her graph.
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+formulas: [ ... ],
+variables: { ... },
+semantics: function ({ vars, sample }) {
+    var error = vars.y - vars.w_t * vars.x;
+    vars.L = error * error;
+    sample("loss", { x: vars.w_t, y: vars.L });
+},
+\end{lstlisting}
+\end{tcolorbox}
+
+Then she declares a \texttt{graph2d} entry that references the collected data. Inside \texttt{lines}, each element's \texttt{sampleId} links it to the corresponding \texttt{sample()} call. Each line entry also need to specify a \texttt{parameter} variable; the system varies that variable across its range, re-executes the semantics, and collects the \texttt{sample()} coordinates to render the curve. In addition, Liv can add interactions into the graph that allows her to adjust specific variable values. Liv knows that changing $y$ will horizontally translate the graph curve, so she designated horizontal-drag interaction on the line that can change $y$.
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+graph2d: [{
+  id: "loss-plot",
+  xAxisVar: "w_t", yAxisVar: "L",
+  xRange: [0, 4], yRange: [0, 10],
+  lines: [
+    { sampleId: "loss", parameter: "w_t"
+      interaction: ["horizontal-drag", "y"], 
+    },
+  ],
+}]
+\end{lstlisting}
+\end{tcolorbox}
+
+Liv renders this using a Formulize-provided \texttt{Graph} component by adding \texttt{<Graph id="loss-plot"/>} inside the \texttt{Provider} area. The graph is an interactive graph that is linked to the formula.
+
+\begin{tcolorbox}[codebox, top=0pt, bottom=0pt]
+  \includegraphics[width=\linewidth]{fig/demo-3.png}
+\end{tcolorbox}
+\vspace{-1em}
+\captionof{figure}{Interactive formula with dynamically linked graph}
+\label{fig:demo-3}
+
+Liv is satisfied with the live computation, but gradient descent is an \textit{iterative} algorithm, and she wants students to not only be able to see the loss curve but also step through multiple iterations of gradient descent to understand how the weight converges. To do this, she decided to iterate on the configuration.
+
+First, Liv added two new formulas in the \texttt{Formulas} configuration section, then, she added 3 new variables in the \texttt{Variables} section.
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+formulas: [
+  ...
+  { id: "gradient", 
+    latex: "\\nabla L = -2x(y - w_t \\cdot x)" },
+  { id: "update",
+    latex: "w_{t+1} = w_t - \\alpha \\cdot \\nabla L"
+  },
+],
+variables: {
+  ...
+  "\\nabla L": { name: "Gradient" },
+  "w_{t+1}":   { name: "Next Weight" },
+  "\\alpha":   { name: "Learning Rate", default: 0.1,
+    input: "drag", range: [0.01, 0.5], step: 0.01,
+  },
+}
+\end{lstlisting}
+\end{tcolorbox}
+
+In addition, the semantics section is modified to include a custom code that represents gradient descent using the new variables: 
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+semantics: function ({ vars, sample }) {
+  var error = vars.y - vars.w_t * vars.x;
+  vars.L = error * error;
+  sample("loss", { x: vars.w_t, y: vars.L });
+  
+  var w_curr = 0.5;
+  for (var t = 0; t < 6; t++) {
+    vars.w_t = w_curr;
+    var err = vars.y - w_curr * vars.x;
+    vars["\\nabla L"] = -2 * vars.x * err;
+    vars["w_{t+1}"] = 
+    w_curr - vars["\\alpha"] * vars["\\nabla L"];
+    w_curr = vars["w_{t+1}"];
+  }
+},
+\end{lstlisting}
+\end{tcolorbox}
+
+With the 3 formulas all added to render using \texttt{<Formula />} components with corresponding \texttt{id}'s, the following formulas are shown while the graph remains unchanged:
+
+\begin{tcolorbox}[codebox, top=0pt, bottom=0pt]
+  \includegraphics[width=\linewidth]{fig/demo-4.png}
+\end{tcolorbox}
+\vspace{-1em}
+\captionof{figure}{Multiple formula systems}
+\label{fig:demo-4}
+
+Liv sees this and gets overwhelmed herself, there seems to be lots of labeling. Plus, there is no way to see the actual iterations behind the gradient descent. Fortunately, Formulize provides a tool to help her selectively add notation - \textit{\textbf{stepping mode}} - is a way to render the labeling and notations in a step-by-step manner. To toggle this mode, Liv sets \texttt{stepping: true} in the configuration.
+
+
+
+inserts \texttt{step()} calls at each conceptual stage. Each \texttt{step()} call receives a \textit{per-formula view}: an object keyed by formula identifier, where each entry carries an optional \texttt{description} and a \texttt{labels} record that maps variable identifiers (or LaTeX expressions) to their current values:
+
+When a \texttt{labels} key matches a known variable identifier, the system displays the value as a label anchored to that symbol in the rendered formula. When the key is instead a LaTeX expression that appears in the formula, the system highlights the corresponding span of notation and attaches the label to it. The optional second argument to \texttt{step()}, here \texttt{"weight-update"}, assigns an identifier to that step for later synchronization with a visualization.
+
+Formulize now presents step navigation controls: students click forward and backward through the stages of all six iterations and see each piece of the computation revealed in sequence, visually anchored to the specific formula it belongs to. Because the loop produces four steps per iteration, students can trace the full trajectory of the weight from its initial value toward the minimum.
+
+\textit{Synchronizing a visualization.} There is more that Liv can do with this interaction. She wants students to see the loss curve, the gradient line, and the weight trajectory converging on a synchronized plot. To collect data for the visualization, Liv adds \texttt{sample()} calls to her semantics function. The \texttt{sample} function accepts an identifier and an \texttt{\{x, y\}} coordinate object:
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+semantics: function ({ vars, sample, step }) {
+  // ... computation and steps as above ...
+  // Inside the loop, after computing L and nablaL:
+  sample("loss", { x: w_t, y: L });
+  sample("gradient", { x: w_t, y: nablaL });
+  sample("testing", { x: w_t, y: L });
+}
+\end{lstlisting}
+\end{tcolorbox}
+
+The first line traces the loss parabola in red; the second traces the gradient in orange, crossing zero at the optimum. The point entry marks the current weight on the loss curve. Because the point has \texttt{stepId: "weight-update"}, it appears only when that step is reached during step-through mode. With \texttt{persistence: true}, the point accumulates across successive iterations rather than disappearing, so students see the weight's trajectory materializing on the loss curve as they step forward.
+
+Liv renders her configuration using React components. \texttt{Provider} wraps the interactive region and receives the configuration object. Each \texttt{Formula} renders one of the declared formulas by its \texttt{id}. \texttt{InlineVariable} embeds a variable's symbol and current value directly in a text paragraph, making it interactive inline. \texttt{Graph} renders the declared 2D plot, and \texttt{StepControl} provides the forward/backward navigation for step-through mode:
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+<Provider config={config}>
+  <p>
+    <InlineVariable id="\alpha" display="both" />
+    is the learning rate,
+    <InlineVariable id="x" display="both" />
+    is the input feature, and
+    <InlineVariable id="y" display="both" />
+    is the target value.
+  </p>
+  <Formula id="loss-function" />
+  <Formula id="gradient" />
+  <Formula id="update-rule" />
+  <Graph id="loss-gradient-plot" />
+  <StepControl />
+</Provider>
+\end{lstlisting}
+\end{tcolorbox}
+
+Liv composes these components freely in her page layout alongside other HTML and React content, embedding the interactive formulas directly in her lecture notes. The \texttt{InlineVariable} components let her weave variable controls into a prose description: students can drag $\alpha$, $x$, or $y$ from within the explanatory text itself, and the formulas and plot update accordingly. The complete configuration (three formulas, nine variables, a semantics function with an iterative loop, four step-through stages per iteration, and a synchronized 2D plot with two curves and an accumulating point trail) totals approximately 100 lines. Throughout the process, Formulize provided a declarative vocabulary for specifying \textit{what} the interaction should be, while deriving the \textit{how}: all state management, drag interaction on rendered MathJax notation, automatic recomputation, step navigation, and synchronized plot updates were handled by the system. When Liv is finished with these lecture notes, she could reuse the same configuration patterns for other formulas she teaches, such as logistic regression or the backpropagation algorithm.
+
+% TODO: Figure

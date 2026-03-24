@@ -1,0 +1,63 @@
+\section{Introduction}
+
+Interactive formulas and visualizations are a powerful pedagogical tool for mathematical content [Bret Victor's "Explorable Explanations," Distill.pub, Setosa.io]. While static augmentations such as color-coding and labels can help readers parse a formula's structure, for many concepts, true understanding requires seeing how a formula \textit{behaves}: how its outputs change as inputs vary, how an algorithm iterates toward a solution, or how a parameter controls a curve's shape. In recent years, various sites were created by math communicators — textbook authors, science bloggers, and developers creating web-based content — to take mathematical concepts and allow readers to play with them.\andrew{Not sufficient justification for pedagogical power. This is making the argument ``others are doing it so it must be good''}
+
+In particular, they want to allow readers to drag variable values, see computed outputs update live in the formula, see linked visualizations (plots, diagrams) update in real time in sync, and even allowing readers to step through a computation to see how it works. Consider gradient descent, one of the most widely taught optimization algorithms. A textbook might present three formulas: a loss function, its gradient, and a weight update rule:\andrew{I don't think this example is doing what you want of making it self-evident that interaction is useful. Probably bc it is really hard to imagine the interaction?}
+\[
+  \fbox{$\displaystyle
+    \begin{minipage}{\linewidth}
+      \Large
+      \[
+        \begin{aligned}
+          L &= (y - w_t \cdot x)^2 \\[6pt]
+          \nabla L &= -2x(y - w_t \cdot x) \\[6pt]
+          w_{t+1} &= w_t - \alpha \cdot \nabla L
+        \end{aligned}
+      \]
+    \end{minipage}
+  $}
+\]
+
+
+A reader unfamiliar with the algorithm must mentally simulate what happens when the learning rate $\alpha$ changes, how the gradient drives the weight toward the minimum, and how successive iterations converge. Suppose instead the reader could drag $\alpha$ and $w_t$ directly in the formula, see the loss curve and gradient update live on a synchronized plot, and step through each iteration to watch the weight converge. This kind of interactive formula transforms notation from something to be deciphered into something to be explored.
+
+However, \textit{authoring} these interactive formulas is incredibly difficult. Today, creating even a simple interactive formula requires writing verbose imperative code that entangles computation, state management, interaction logic, and rendering. For example,  a complete implementation of $K = \frac{1}{2} m v^2$ with two draggable variables, hover highlighting, and positioned labels requires approximately 380 lines of React code, including MathJax rendering logic, mouse event handlers, and label positioning hooks. None of this code resembles the underlying math. \andrew{380 lines is not a solid justification when agents can generate code of this kind easily.}
+
+Instead of just needing to understand the mathematical concepts they would like to explain, authors must also be skilled programmers in order to create interactive formulas and visualizations. The barrier becomes code rather than math. As a result, an author thinking "I want $m$ to be draggable from 0 to 10" must translate that intent into React state hooks, drag event handlers, MathJax re-rendering calls, and D3.js data updates. 
+
+In this paper, we seek to advance the state of the art in tooling that allows authors to create interactive mathematical formulas. A recent survey by Head et. al (Maug paper) reveals that even static formula augmentation is tedious and requires clunky markup languages. Existing tools for interactive content ... [revisit this sentence after finishing related work section]. No existing tool provides a declarative, formula-aware abstraction that unifies rendering, interaction, computation, and visualization in a single specification.
+
+In addition, there are four cognitive dimensions of notation along which traditional methods for writing interactivity fall short:
+
+\begin{itemize}
+    \item \textbf{Closeness of mapping} --- The conceptual distance between the mathematical concepts and the code is large.
+    \item \textbf{Diffuseness} --- The amount of code required is high.
+    \item \textbf{Viscosity} (several types, should we describe each here?) --- Small changes (e.g., making one more variable interactive) require updating many parts of the code.
+    \item \textbf{Error-proneness} --- The entangled code is hard to read and easy to break.
+\end{itemize}
+
+Our contribution is a declarative authoring model for interactive formulas. We envision interactive formula authoring as a process where an author declares \textit{what} the formula should do, not \textit{how} to wire it up. We reify this vision in \textit{Formulize}, a domain-specific language and React component library for web-based mathematical content. Formulize introduces three declarative primitives: \textit{formulas} (the LaTeX to render), \textit{variables} (which symbols are interactive, their ranges, units, and display), \textit{semantics} (how values relate and how to step through computation).\andrew{All good. Keep. But also, add in \emph{steps} and \emph{connections}}. \andrew{Justify that these constructs are not random---they are grounded in a review of examples of interactive formulas.} From these primitives alone, the system derives all state management, drag interaction, re-rendering, and data exports for graphing, plotting, and visualizations that update automatically.
+
+\andrew{At least one minor contribution is an articulation of what kinds of interactivity should be supported in formulas.}
+
+We assess Formulize's impact on the authoring experience via a comparative usability study. In a formula augmentation task, Formulize [insert results] compared with the baseline JavaScript code. We then performed an extended qualitative study of Formulize, where participants found that Formulize [insert results]. Based on evidence in the framework of the cognitive dimensions of notation, our studies showed that Formulize (hopefully) reduces viscosity, diffuesness, and error proneness while exhibiting high closeness of mapping.\andrew{Update this to what you've found.}
+
+In summary, this paper contributes:
+\begin{itemize}
+    \item The design of Formulize, a DSL for enlivening formulas, designed for readability and efficiency.
+    \item Evidence from a comparative study ...
+    \item Evidence from an observational study ...
+\end{itemize}
+
+\andrew{I'm going to rephrase the argument as I perceive it. Take a look at everything that is not yet stated or justified and try to get it in there. Keep this outline in so we can keep referring back to it throughout revision:\begin{itemize}
+  \item Formulas are hard to read [I think currently not justified]
+  \item Interaction could help [stated but not justified]
+  \item Creating these interactions is costly [stated and justified, but need to acknowledge AI...]
+  \item But how to help create them is not trivially clear [not stated or justified]
+  \item We contribute key novel concepts and infrastructure [implied not yet stated]. This includes \begin{itemize}
+      \item Set of primitives [stated] grounded in a review of existing interactive formulas [not stated]
+      \item Reification in a domain specific language [stated]
+  \end{itemize}
+  \item It is an improvement over the status quo in terms of (some subset of) viscosity, diffuseness, error proneness, closeness of mapping [implied]
+  \item Easy enough to use that it is possible it will help authors create more expressive explanations of their math [not stated]
+\end{itemize}}

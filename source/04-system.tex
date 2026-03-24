@@ -1,0 +1,267 @@
+\section{System}\label{System}
+
+% Following FFL structure
+
+In this section, we describe Formulize, a domain-specific language and React component library for authoring interactive mathematical formulas on the web. Formulize was designed and developed following an iterative approach. Fine-grained decisions about configuration syntax were informed by pilot testing with early versions of the tool and by patterns identified in our examples analysis.
+
+Acknowledging the challenges of authoring interactive formulas revealed in prior work~\cite{ref:head2022math} and the examples analysis, the design of Formulize was guided by four goals centered around improving the cognitive dimensions of notations:
+
+\begin{itemize}
+    \item \textbf{Closeness of mapping}: The specification should mirror how an author thinks about the math, not how a programmer thinks about the implementation.
+    \item \textbf{Low diffuseness}: Common interactive formulas should be expressible in a small amount of configuration, proportional to the mathematical complexity.
+    \item \textbf{Low viscosity}: Small changes to the desired interactivity (e.g., making an additional variable draggable) should require small, localized changes to the specification.
+    \item \textbf{Visibility}: Dependencies between mathematical components should be surfaced, not hidden. Embeddable components (formulas, inline variables, plots) let authors create unified displays where all relationships are immediately apparent.
+\end{itemize}
+
+An author writes a declarative configuration object, and the system derives all interactivity: state management, drag interaction on rendered notation, live recomputation, and synchronized visualization. The Formulize configuration has three core primitives (\textit{formulas}, \textit{variables}, \textit{semantics}) plus optional \textit{visualizations} and \textit{controls} for graphing and UI widgets. We describe each below, using the gradient descent example from Section~\ref{Demo} to illustrate.
+
+% TODO: something like Figure 2 from FFL
+
+\subsection{Formulas}
+The \texttt{formulas} array declares the \LaTeX{} notation to display. Each entry has a unique \texttt{id} and a \texttt{latex} string. The \LaTeX{} is rendered by MathJax. At this stage, the formulas are static. This design is intentional: authors can get correct, readable formulas on screen with only a few lines of configuration, before introducing any interactivity. The progressive structure with formulas first is designed to lower the initial barrier to entry and lets authors verify their notation is correct before layering in interaction logic.
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+formulas: [
+  { id: "loss",
+    latex: "L = (y - w_t \\cdot x)^2" },
+  { id: "gradient",
+    latex: "\\nabla L = -2x(y - w_t \\cdot x)" },
+  ...
+]
+\end{lstlisting}
+\end{tcolorbox}
+
+\subsubsection*{Rendering with the Formula Component}
+A \texttt{Provider} component initializes the environment, and \texttt{Formula} components display specific formulas by identifier. Separating the declarative configuration from the component library allows authors to embed formulas freely alongside prose and other HTML content, without coupling mathematical intent to a particular page layout.
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+<Provider config={config}>
+  <Formula id="loss" />
+  <Formula id="gradient" />
+</Provider>
+\end{lstlisting}
+\end{tcolorbox}
+
+Because the \texttt{Provider} manages MathJax initialization internally---configuring defaults, injecting the script, and deferring rendering until the typesetting engine is ready---authors do not write any MathJax setup code. Table~\ref{tab:mathjax-comparison} summarizes the responsibilities that Formulize absorbs. The rendered output is visually identical to standard MathJax; the difference is purely in authoring overhead.
+
+\begin{table}[h]
+\small
+\centering
+\begin{tabular}{@{}p{0.46\columnwidth}p{0.46\columnwidth}@{}}
+\toprule
+\textbf{Traditional MathJax} & \textbf{Formulize} \\
+\midrule
+Configure \texttt{window.MathJax} before script load & Automatic \\
+Inject \texttt{<script>} tag & Dynamic injection \\
+Await startup promise & Gated rendering \\
+Call \texttt{tex2chtml()} & Handled by \texttt{Formula} \\
+Manual re-typesetting & Reactive via MobX \\
+\bottomrule
+\end{tabular}
+\caption{MathJax setup responsibilities absorbed by Formulize.}
+\label{tab:mathjax-comparison}
+\end{table}
+
+
+\subsection{Variables}
+
+Building on the static formulas defined above, the \texttt{variables} object declares which symbols become interactive and how they behave. Each key must exactly match the corresponding \LaTeX{} token in the formula, and any symbol not listed renders as plain, non-interactive notation.
+
+\begin{tcolorbox}[codebox]
+\begin{lstlisting}[style=jsstyle]
+variables: {
+  w_t:     { input: "drag", default: 0.5,
+             range: [-1, 4], step: 0.05,
+             name: "Current Weight" },
+  "\\alpha": { input: "drag", default: 0.1,
+             range: [0.01, 0.5], step: 0.01,
+             name: "Learning Rate" },
+  x:       { input: "drag", default: 1.5,
+             range: [0.5, 3], step: 0.1,
+             name: "Input Feature" },
+}
+\end{lstlisting}
+\end{tcolorbox}
+
+A variable key \texttt{w\_t} is the same token that appears in the LaTeX formula, so the system knows which rendered symbol to make interactive. The \texttt{input}, \texttt{range}, \texttt{step}, \texttt{name}, and \texttt{default} properties control the interaction and display. Variables without \texttt{input} are assumed to have computed outputs whose values are set by the semantics function. As a shorthand, authors can write \texttt{a: 0.1} instead of \texttt{a: \{ default: 0.1 \}} for simple constants. Table~\ref{tab:variable-properties} summarizes the available variable properties.
+
+\begin{table}[h]
+\small
+\caption{Variable properties in Formulize.}
+\label{tab:variable-properties}
+\begin{tabularx}{\columnwidth}{lXX}
+\hline
+Property & Purpose & Example \\
+\hline
+\texttt{input} & Interaction type & \texttt{"drag"}, \texttt{"inline"} \\
+\texttt{default} & Starting value & \texttt{0.5} \\
+\texttt{range} & Min/max bounds & \texttt{[-1, 4]} \\
+\texttt{step} & Drag increment & \texttt{0.05} \\
+\texttt{name} & Display label & \texttt{"Learning Rate"} \\
+\texttt{precision} & Decimal places & \texttt{4} \\
+\texttt{sigFigs} & Significant figures & \texttt{4} \\
+\texttt{description} & Explanatory text & \texttt{"Convergence speed"} \\
+\texttt{latexDisplay} & Name or value in formula & \texttt{"value"} \\
+\texttt{labelDisplay} & Label rendering mode & \texttt{"name"}, \texttt{"value"}, \texttt{"svg"}, \texttt{"none"} \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsubsection*{Input types.}
+
+Formulize allow authors to specify ways to notify variable values through declaring input types. There are two input types \texttt{drag} and \texttt{inline}. A \texttt{drag} variable attaches a vertical-drag handler to the rendered symbol: dragging upward increases the value and dragging downward decreases it, with each pixel of movement scaled by the \texttt{step} size and clamped to the \texttt{range}. The cursor changes to a vertical double-headed arrow to signal draggability. An \texttt{inline} variable replaces the rendered symbol with an editable text field, allowing the reader to type a value directly. Variables with no \texttt{input} are either constants or computed outputs; they respond to hovering (as detailed below) but are not directly manipulable.
+
+\subsubsection{Hover interaction.}
+
+All declared variables respond to hover. When the reader moves their cursor over a variable in the rendered formula, the symbol scales up smoothly (a 1.1$\times$ animation) and a label appears adjacent to the formula. The label can display the variable's name, its current value, or both, controlled by the \texttt{labelDisplay} property. This hover behavior requires no author configuration beyond declaring the variable.
+
+\subsubsection{Display control.}
+
+The \texttt{latexDisplay} property controls what appears in the rendered formula itself. By default (\texttt{"name"}), the original LaTeX symbol is shown (e.g., $\alpha$). When set to \texttt{"value"}, the system replaces the symbol with its current numeric value in the rendered notation (e.g., $0.1$), so readers see the formula populated with concrete numbers that update live as variables change. The \texttt{labelDisplay} property independently controls the label that appears on hover or as a persistent annotation: \texttt{"name"} shows the variable's display name, \texttt{"value"} shows its current value, \texttt{"svg"} renders a custom SVG graphic, and \texttt{"none"} hides the label entirely.
+
+\subsubsection{The variable key principle.}
+
+The variable key is what connects the four primitives. Because the same identifier (e.g., \texttt{w\_t}) appears in the LaTeX formula, the variables config, the semantics function, and the visualization data calls, the author never has to manually wire these layers together. Adding a new interactive variable to an existing formula requires adding one entry to \texttt{variables} and referencing it in the semantics function, a single localized change. This design directly supports the low viscosity goal.
+
+\subsection{Semantics}
+
+The \texttt{semantics} function defines how input variables map to output variables. It receives a context object with four properties: current variable values (\texttt{vars}), data collection functions for 2D and 3D visualization (\texttt{data2d}, \texttt{data3d}), and a step-through function (\texttt{step}). Authors destructure only the properties they need.
+
+\subsubsection{Basic computation.}
+
+In its simplest form, the semantics function reads input values, computes outputs, and assigns results back to \texttt{vars}:
+
+\begin{verbatim}
+semantics: function ({ vars }) {
+  var L = Math.pow(vars.y - vars.w_t * vars.x, 2);
+  vars.L = L;
+  var nablaL = -2 * vars.x
+               * (vars.y - vars.w_t * vars.x);
+  vars["\\nabla L"] = nablaL;
+  vars["w_{t+1}"] = vars.w_t
+                     - vars["\\alpha"] * nablaL;
+}
+\end{verbatim}
+
+The \texttt{vars} object is a proxy: reading \texttt{vars.w\_t} returns the current value of the weight, and writing \texttt{vars.L = L} sets the loss output. This function is re-executed automatically whenever any input variable changes, so the author does not write any event handling or update logic. Because the semantics function is plain JavaScript, authors can use any computation they wish, including loops, conditionals, library calls, or array operations.
+
+\subsubsection{Data collection for visualization.}
+
+To populate a synchronized plot, the semantics function calls \texttt{data2d(id, \{x, y\})} to emit data points. For example, to plot the loss curve as a function of the weight:
+
+\begin{verbatim}
+semantics: function ({ vars, data2d }) {
+  // ... computation as above ...
+  data2d("loss-curve", { x: vars.w_t, y: vars.L });
+}
+\end{verbatim}
+
+The system samples this function over the specified parameter range, collecting the emitted points to render a continuous curve. A corresponding \texttt{data3d(id, \{x, y, z\})} function collects points for 3D visualizations. This separates the \textit{what} (the mathematical relationship) from the \textit{how} (the sampling, rendering, and axis configuration), which are handled by the visualization primitive.
+
+\subsubsection{Step-through mode.}
+
+For algorithmic or iterative formulas, the semantics function can include \texttt{step()} calls that break the computation into discrete, narrated stages. When \texttt{stepping: true} is set in the config, the system presents navigation controls that allow readers to step forward and backward through the computation.
+
+Each \texttt{step()} call captures a snapshot of the current state. A step accepts three fields: a \texttt{description} string displayed as a narrated annotation, an optional \texttt{values} array of \texttt{[variableId, value]} tuples that highlights the corresponding variables in the formula, and an optional \texttt{expression} string that draws a bounding box around the matching LaTeX substring:
+
+\begin{verbatim}
+semantics: function ({ vars, step }) {
+  var error = vars.y - vars.w_t * vars.x;
+
+  step({
+    description: "Compute the prediction error",
+    expression: "y - w_t \\cdot x",
+  });
+
+  var L = error * error;
+  vars.L = L;
+
+  step({
+    description: "Square the error to get loss",
+    values: [["L", L]],
+    expression: "(y - w_t \\cdot x)^2",
+  });
+  // ... further steps for gradient and weight update ...
+}
+\end{verbatim}
+
+The \texttt{values} array and \texttt{expression} field compose: an author can highlight specific variables, highlight an expression region, or both simultaneously. An optional second argument to \texttt{step()} assigns a string identifier to that step, which can be referenced by visualization elements (described in Section~\ref{Visualizations}). This allows authors to build walkthroughs that progressively reveal how a computation unfolds, using the formula itself as the visual anchor.
+
+For configurations with multiple formulas, \texttt{step()} also supports a multi-formula mode where the input is a record keyed by formula \texttt{id}, allowing each formula to display a different description, highlight different variables, and highlight different expressions at the same step.
+
+\subsection{Visualizations}\label{Visualizations}
+
+The \texttt{visualizations} array declares plots that synchronize with the formula state. Formulize supports three visualization types: 2D plots, 3D plots, and custom React components.
+
+\subsubsection{2D plots.}
+
+A 2D plot is configured with axis ranges, labels, and a set of graph elements. Each graph element references data collected by \texttt{data2d()} calls in the semantics function via a matching \texttt{id}:
+
+\begin{verbatim}
+visualizations: [{
+  type: "plot2d",
+  xAxisLabel: "Weight (w)",
+  xRange: [-0.5, 2.5],
+  yAxisLabel: "Loss (L)",
+  yRange: [-1, 10],
+  graphs: [
+    { type: "line", id: "loss-curve",
+      parameter: "w_t", color: "#ef4444" },
+    { type: "point", id: "current-point",
+      color: "#3b82f6", size: 6,
+      stepId: "weight-update",
+      persistence: true },
+  ],
+}]
+\end{verbatim}
+
+Formulize supports two graph element types. A \texttt{line} is rendered by sampling the semantics function over a parameter variable's range, collecting emitted \texttt{data2d} points to produce a curve. The \texttt{parameter} field specifies which variable to vary during sampling. A \texttt{point} displays an individual data value at the current variable state without sampling.
+
+The \texttt{interaction} property on graph elements enables direct manipulation on the plot itself. For example, \texttt{interaction: ["horizontal-drag", "w\_t"]} allows the reader to drag the point horizontally on the plot to change the weight, creating bidirectional interaction between the formula and the visualization. 2D plots also support static \texttt{vectors} for displaying arrows or dashed lines.
+
+Points can be synchronized with step-through mode via the \texttt{stepId} property. A point with \texttt{stepId: "weight-update"} only appears when the \texttt{step()} call with matching identifier is reached. With \texttt{persistence: true}, these points accumulate across steps, allowing readers to see the trajectory of an iterative algorithm as they step through it.
+
+\subsubsection{3D plots.}
+
+3D plots support surfaces, lines, and points in three-dimensional space. A \texttt{surface} is sampled over two parameter variables to produce a 3D mesh, while a \texttt{line} is sampled over one parameter. Data is collected via \texttt{data3d(id, \{x, y, z\})} calls in the semantics function. 3D plots are rendered using Plotly.js and support interactive rotation and zoom.
+
+\subsubsection{Custom visualizations.}
+
+For cases where built-in plot types are insufficient, authors can register custom React components and reference them in the configuration. A custom visualization receives a context object with access to current variable values, a function to update them (\texttt{updateVariable}), and bidirectional hover callbacks that synchronize highlighting between the formula and the visualization. This enables domain-specific visualizations (e.g., vector diagrams, geometric constructions, Bayesian probability displays) while preserving the reactive connection to the formula state.
+
+\subsection{Controls}
+
+In addition to direct manipulation of formula notation, authors can declare external UI controls:
+
+\begin{verbatim}
+controls: [
+  { type: "slider", variable: "\\alpha" },
+  { type: "button", label: "Reset",
+    code: (vars) => { vars.w_t = 0.5; } },
+]
+\end{verbatim}
+
+Formulize supports six control types: \texttt{slider} (a draggable range input bound to a variable), \texttt{dropdown} (a selection menu with labeled options), \texttt{checkbox} (toggles for selecting elements from a list), \texttt{radio} (mutually exclusive choices), \texttt{button} (executes a callback function that can modify variable values), and \texttt{set} (a visual set selector for choosing elements). Each control is bound to a variable via the \texttt{variable} property and requires no event handling code. The system wires the control to the reactive state automatically.
+
+% TODO: Possibly reference our examples analysis for the controls type choices? Which might be in the appendix since we won't have a formative study section?
+
+\subsection{Component API and integration}
+
+Formulize is published as a JavaScript library that authors incorporate into web-based authoring workflows. The configuration is rendered using React components:
+
+\begin{verbatim}
+<Provider config={config}>
+  <Formula id="loss" />
+  <Formula id="gradient" />
+  <Formula id="update" />
+  <StepControl />
+</Provider>
+\end{verbatim}
+
+\texttt{Provider} wraps the interactive region and receives the configuration. \texttt{Formula} renders a specific formula by its \texttt{id}. \texttt{StepControl} provides navigation buttons for step-through mode. The author composes these components freely in their page layout alongside other HTML and React content, allowing interactive formulas to be embedded in articles, textbooks, and documentation.
+
+For inline use within prose, Formulize also exports \texttt{InlineFormula} and \texttt{InlineVariable} components. An \texttt{InlineVariable} renders a single variable's value within running text, with the same drag and hover interactions as the full formula, so an author can write a sentence like ``the learning rate is \verb|<InlineVariable id="\\alpha" />|'' and the reader can drag the value directly in the prose.
+
+For programmatic use outside React, Formulize provides a \texttt{Store.create(config)} API that returns an instance with getter and setter methods for variable values, enabling integration with other frameworks or headless computation.

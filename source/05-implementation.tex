@@ -1,0 +1,28 @@
+
+\section{Implementation}
+
+% keeping concise based on guiding notes
+
+Formulize is implemented as a React component library in TypeScript, totaling approximately 28,000 lines of code. The core rendering pipeline translates a declarative configuration into interactive, typeset notation through three stages: parsing, augmentation, and reactive rendering.
+
+\subsection{Parsing and augmentation}
+
+Formulize parses each LaTeX formula string into an abstract syntax tree (AST) using KaTeX's internal parser. The resulting KaTeX parse tree is converted into a custom typed AST with node types for symbols, scripts (subscripts and superscripts), fractions, groups, and other LaTeX structures. Each node receives a unique hierarchical identifier based on its position in the tree (e.g., \texttt{0.base.sub}).
+
+When variables are declared in the configuration, the system walks the AST to locate nodes matching each variable key. Matched nodes are wrapped with LaTeX \texttt{\textbackslash cssId} and \texttt{\textbackslash class} commands that produce identifiable, styled DOM elements when MathJax renders the formula. For example, a draggable variable \texttt{w\_t} is wrapped so that MathJax produces a DOM element with a known ID and a CSS class indicating it is an input variable. If the variable's \texttt{latexDisplay} property is set to \texttt{"value"}, the system replaces the symbol's LaTeX with its current numeric value before rendering.
+
+Prior work on formula augmentation tools has employed similar AST-based strategies. (cite FFL, FreeForm?)
+
+\subsection{Reactive rendering}
+
+After MathJax renders the augmented LaTeX into the DOM, Formulize attaches interaction handlers to the identified elements. For \texttt{drag} variables, the system installs mouse event listeners that map vertical cursor movement to value changes scaled by the variable's \texttt{step} size and clamped to its \texttt{range}. For \texttt{inline} variables, the rendered symbol is replaced with an editable text input. All declared variables receive hover listeners that trigger label display and a scale animation.
+
+Variable state is managed using MobX, a reactive state management library. When any input variable changes (via drag, inline edit, or external control), MobX automatically triggers re-execution of the semantics function and re-rendering of the affected formula components. This reactive architecture means the system re-processes the variable wrapping on each change, generating new LaTeX with updated values and re-rendering through MathJax, producing the live-updating behavior described in Section~\ref{System}. Authors never write event handling, state synchronization, or re-rendering logic.
+
+\subsection{Visualization and step-through}
+
+For 2D visualizations, Formulize samples the semantics function over a parameter variable's range, collecting data points emitted by \texttt{data2d()} calls, and renders the resulting curves and points using D3.js. 3D visualizations use Plotly.js for surface and line rendering. Both visualization types subscribe to the same MobX store, so they update automatically when variables change.
+
+Step-through mode is implemented by executing the semantics function to completion and collecting snapshots at each \texttt{step()} call. A step collector intercepts each call, records the current variable values along with the step's description, highlighted values, and expression string, and stores the sequence. The step navigation controls then index into this collected sequence, restoring the appropriate variable state and highlighting at each step.
+
+% TODO: Figure like FFL's Figure 3?
